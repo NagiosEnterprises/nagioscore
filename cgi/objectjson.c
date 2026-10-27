@@ -1738,8 +1738,13 @@ int process_cgivars(json_object *json_root, object_json_cgi_data *cgi_data,
 			x++;
 			}
 
-		else if(!strcmp(variables[x], "NagFormId"))
-			++x;
+		else if(!strcmp(variables[x], "NagFormId")) {
+			x++;
+			if (variables[x] == NULL) {
+				result = ERROR;
+				break;
+				}
+			}
 
 		else if(!strcmp(variables[x], ""));
 

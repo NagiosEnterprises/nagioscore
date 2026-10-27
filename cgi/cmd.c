@@ -19,6 +19,8 @@
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  *************************************************************************/
 
+#include <sys/random.h>
+
 #include "../include/config.h"
 #include "../include/common.h"
 #include "../include/objects.h"
@@ -281,13 +283,18 @@ void cgicfg_callback(const char *var, const char *val)
 	strip_html_brackets(ecmd->default_comment);
 }
 
-/* generates and sets a pseudo-random cookie if one is not already set */
+/* generates and sets a cookie if one is not already set */
 void set_cookie() {
 	if (!(cookie_form_id && *cookie_form_id)) {
-		unsigned long long n = ((unsigned long long)rand() << 32) | rand();
-		char buffer[32];
+		unsigned long long rand_num;
+		char buffer[17];
 
-		snprintf(buffer, sizeof(buffer), "%llx", n);
+		if (getrandom(&rand_num, sizeof(rand_num), 0) != sizeof(rand_num)) {
+				fprintf(stderr, "getrandom failed\n");
+				exit(1);
+		}
+
+		snprintf(buffer, sizeof(buffer), "%016llx", rand_num);
 
 		cookie_form_id = strdup(buffer);
 		if (!cookie_form_id) {

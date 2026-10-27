@@ -23,8 +23,6 @@
 
 /*
 	TODO:
-		Return an error when the authenticated user is not authorized
-			for the requested host or service
 		Consolidate criteria functions for *count and *list queries
 		Move static programstatus information to objectjson.c?
 */
@@ -112,7 +110,7 @@ void document_footer(void);
 void init_cgi_data(status_json_cgi_data *);
 int process_cgivars(json_object *, status_json_cgi_data *, time_t);
 void free_cgi_data(status_json_cgi_data *);
-int validate_arguments(json_object *, status_json_cgi_data *, time_t);
+int validate_arguments(json_object *, status_json_cgi_data *, time_t, authdata *);
 
 authdata current_authdata;
 
@@ -852,8 +850,11 @@ int main(void) {
 		return ERROR;
 		}
 
+	/* get authentication information */
+	get_authentication_information(&current_authdata);
+
 	/* validate arguments in URL */
-	result = validate_arguments(json_root, &cgi_data, query_time);
+	result = validate_arguments(json_root, &cgi_data, query_time, &current_authdata);
 	if(result != RESULT_SUCCESS) {
 		json_object_append_object(json_root, "data", json_help(status_json_help));
 		json_object_print(json_root, 0, 1, cgi_data.strftime_format, 
@@ -862,8 +863,6 @@ int main(void) {
 		return ERROR;
 		}
 
-	/* get authentication information */
-	get_authentication_information(&current_authdata);
 
 	/* For most locales, floats get output with a comma instead of a
 	 * decimal point, which messes up the JSON data structure. */
@@ -1112,23 +1111,45 @@ int main(void) {
 				json_status_downtime(cgi_data.format_options, cgi_data.downtime));
 		break;
 	case STATUS_QUERY_PROGRAMSTATUS:
-		json_object_append_object(json_root, "result", 
-				json_result(query_time, THISCGI, 
-				svm_get_string_from_value(cgi_data.query, valid_queries), 
-				get_query_status(query_status, cgi_data.query),
-				last_status_data_update, &current_authdata,
-				RESULT_SUCCESS, ""));
-		json_object_append_object(json_root, "data", 
-				json_status_program(cgi_data.format_options));
+		if(is_authorized_for_system_information(&current_authdata) == FALSE) {
+			json_object_append_object(json_root, "result",
+					json_result(query_time, THISCGI,
+					svm_get_string_from_value(cgi_data.query, valid_queries),
+					get_query_status(query_status, cgi_data.query),
+					(time_t)-1, &current_authdata, RESULT_OPTION_VALUE_INVALID,
+					"It appears as though you do not have permission to view process information..."));
+			result = ERROR;
+		}
+		else {
+			json_object_append_object(json_root, "result",
+					json_result(query_time, THISCGI,
+					svm_get_string_from_value(cgi_data.query, valid_queries),
+					get_query_status(query_status, cgi_data.query),
+					last_status_data_update, &current_authdata,
+					RESULT_SUCCESS, ""));
+			json_object_append_object(json_root, "data",
+					json_status_program(cgi_data.format_options));
+		}
 		break;
 	case STATUS_QUERY_PERFORMANCEDATA:
-		json_object_append_object(json_root, "result", 
-				json_result(query_time, THISCGI, 
-				svm_get_string_from_value(cgi_data.query, valid_queries), 
-				get_query_status(query_status, cgi_data.query),
-				last_status_data_update, &current_authdata,
-				RESULT_SUCCESS, ""));
-		json_object_append_object(json_root, "data", json_status_performance());
+		if(is_authorized_for_system_information(&current_authdata) == FALSE) {
+			json_object_append_object(json_root, "result",
+					json_result(query_time, THISCGI,
+					svm_get_string_from_value(cgi_data.query, valid_queries),
+					get_query_status(query_status, cgi_data.query),
+					(time_t)-1, &current_authdata, RESULT_OPTION_VALUE_INVALID,
+					"It appears as though you do not have permission to view process information..."));
+			result = ERROR;
+		}
+		else {
+			json_object_append_object(json_root, "result",
+					json_result(query_time, THISCGI,
+					svm_get_string_from_value(cgi_data.query, valid_queries),
+					get_query_status(query_status, cgi_data.query),
+					last_status_data_update, &current_authdata,
+					RESULT_SUCCESS, ""));
+			json_object_append_object(json_root, "data", json_status_performance());
+		}
 		break;
 	case STATUS_QUERY_HELP:
 		json_object_append_object(json_root, "result", 
@@ -1822,7 +1843,7 @@ int process_cgivars(json_object *json_root, status_json_cgi_data *cgi_data,
 	}
 
 int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
-		time_t query_time) {
+		time_t query_time, authdata *authinfo) {
 	int result = RESULT_SUCCESS;
 	host *temp_host = NULL;
 	hostgroup *temp_hostgroup = NULL;
@@ -1834,10 +1855,6 @@ int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
 	contact *temp_contact = NULL;
 	nagios_comment *temp_comment = NULL;
 	scheduled_downtime *temp_downtime = NULL;
-	authdata *authinfo = NULL; /* Currently always NULL because
-									get_authentication_information() hasn't
-									been called yet, but in case we want to
-									use it in the future... */
 
 	/* Validate that required parameters were supplied */
 	switch(cgi_data->query) {
@@ -2035,7 +2052,7 @@ int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
 	/* Validate the requested host */
 	if( NULL != cgi_data->host_name) {
 		temp_host = find_host(cgi_data->host_name);
-		if( NULL == temp_host) {
+		if( NULL == temp_host || is_authorized_for_host(temp_host, authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2110,7 +2127,7 @@ int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
 			(NULL != cgi_data->host_name)) {
 		temp_service = find_service(cgi_data->host_name, 
 				cgi_data->service_description);
-		if( NULL == temp_service) {
+		if( NULL == temp_service || is_authorized_for_service(temp_service, authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2223,7 +2240,10 @@ int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
 		if(NULL == temp_comment) {
 			temp_comment = find_service_comment(cgi_data->comment_id);
 			}
-		if(NULL == temp_comment) {
+		if(NULL == temp_comment ||
+				(temp_comment->comment_type == SERVICE_COMMENT
+					? is_authorized_for_service(find_service(temp_comment->host_name, temp_comment->service_description), authinfo)
+					: is_authorized_for_host(find_host(temp_comment->host_name), authinfo)) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2241,7 +2261,10 @@ int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
 	/* Validate the requested downtime */
 	if(-1 != cgi_data->downtime_id) {
 		temp_downtime = find_downtime(ANY_DOWNTIME, cgi_data->downtime_id);
-		if(NULL == temp_downtime) {
+		if(NULL == temp_downtime ||
+				(temp_downtime->type == SERVICE_DOWNTIME
+					? is_authorized_for_service(find_service(temp_downtime->host_name, temp_downtime->service_description), authinfo)
+					: is_authorized_for_host(find_host(temp_downtime->host_name), authinfo)) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2259,7 +2282,10 @@ int validate_arguments(json_object *json_root, status_json_cgi_data *cgi_data,
 	/* Validate the requested triggered-by downtime */
 	if(-1 != cgi_data->triggered_by) {
 		temp_downtime = find_downtime(ANY_DOWNTIME, cgi_data->triggered_by);
-		if(NULL == temp_downtime) {
+		if(NULL == temp_downtime ||
+				(temp_downtime->type == SERVICE_DOWNTIME
+					? is_authorized_for_service(find_service(temp_downtime->host_name, temp_downtime->service_description), authinfo)
+					: is_authorized_for_host(find_host(temp_downtime->host_name), authinfo)) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -3577,6 +3603,20 @@ int json_status_comment_passes_selection(nagios_comment *temp_comment,
 		unsigned comment_types, unsigned entry_types, unsigned persistence,
 		unsigned expiring, char *host_name, char *service_description) {
 
+	/* Skip if user is not authorized for the related host or service */
+	if(temp_comment->comment_type == SERVICE_COMMENT) {
+		if(FALSE == is_authorized_for_service(find_service(temp_comment->host_name,
+				temp_comment->service_description), &current_authdata)) {
+			return 0;
+			}
+		}
+	else {
+		if(FALSE == is_authorized_for_host(find_host(temp_comment->host_name),
+				&current_authdata)) {
+			return 0;
+			}
+		}
+
 	switch(time_field) {
 	case STATUS_TIME_INVALID: 
 		break;
@@ -3885,6 +3925,20 @@ int json_status_downtime_passes_selection(scheduled_downtime *temp_downtime,
 		unsigned object_types, unsigned downtime_types, unsigned triggered,
 		int triggered_by, unsigned in_effect, char *host_name,
 		char *service_description) {
+
+	/* Skip if user is not authorized for the related host or service */
+	if(temp_downtime->type == SERVICE_DOWNTIME) {
+		if(FALSE == is_authorized_for_service(find_service(temp_downtime->host_name,
+				temp_downtime->service_description), &current_authdata)) {
+			return 0;
+			}
+		}
+	else {
+		if(FALSE == is_authorized_for_host(find_host(temp_downtime->host_name),
+				&current_authdata)) {
+			return 0;
+			}
+		}
 
 	switch(time_field) {
 	case STATUS_TIME_INVALID: 

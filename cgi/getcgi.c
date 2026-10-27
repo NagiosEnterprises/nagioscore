@@ -262,7 +262,8 @@ char **getcgivars(void) {
 			}
 
 			formid = strtok(formid, ";");
-			if (strlen(formid) > 10 && strlen(formid) < 21) {
+			/* 10 corresponds to the length of 'NagFormId=' to make sure the cookie contains something */
+			if (strlen(formid) > 10) {
 				for (i = strlen(formid) - 1; i > 9; --i)
 					if (!isxdigit(formid[i]))
 						break;

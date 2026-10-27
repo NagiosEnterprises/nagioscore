@@ -8,6 +8,9 @@ Nagios Core 4 Change Log
 * Add HOSTCHECKSOURCE and SERVICECHECKSOURCE macros (Emmett Kapsner)
 * Fix heap-buffer-overflow in json_escape_string() on invalid multibyte input (Jun Kuriyama)
 * Fix host problem id being reset to 0 on a change between two problem states, e.g. UNREACHABLE to DOWN (#1061) (Jun Kuriyama)
+* Fix segfault in JSON CGIs (Emmett Kapsner)
+* Fix inconsistent authorization behavior in the JSON CGIs (Emmett Kapsner)
+* Fix weak entropy in the CSRF cookie (Emmett Kapsner)
 * Update homepage to remove mention of CSP (Emmett Kapsner)
 
 4.5.14 - 2026-08-05

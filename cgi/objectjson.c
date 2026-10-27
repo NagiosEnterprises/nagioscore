@@ -66,7 +66,7 @@ void document_footer(void);
 void init_cgi_data(object_json_cgi_data *);
 int process_cgivars(json_object *, object_json_cgi_data *, time_t);
 void free_cgi_data(object_json_cgi_data *);
-int validate_arguments(json_object *, object_json_cgi_data *, time_t);
+int validate_arguments(json_object *, object_json_cgi_data *, time_t, authdata *);
 
 authdata current_authdata;
 
@@ -715,8 +715,11 @@ int main(void) {
 		return ERROR;
 		}
 
+	/* get authentication information */
+	get_authentication_information(&current_authdata);
+
 	/* validate arguments in URL */
-	result = validate_arguments(json_root, &cgi_data, query_time);
+	result = validate_arguments(json_root, &cgi_data, query_time, &current_authdata);
 	if(result != RESULT_SUCCESS) {
 		json_object_append_object(json_root, "data", json_help(object_json_help));
 		json_object_print(json_root, 0, 1, cgi_data.strftime_format,
@@ -724,9 +727,6 @@ int main(void) {
 		document_footer();
 		return ERROR;
 		}
-
-	/* get authentication information */
-	get_authentication_information(&current_authdata);
 
 	/* For most locales, floats get output with a comma instead of a
 	 * decimal point, which messes up the JSON data structure. */
@@ -1767,7 +1767,7 @@ int process_cgivars(json_object *json_root, object_json_cgi_data *cgi_data,
 	}
 
 int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
-		time_t query_time) {
+		time_t query_time, authdata *authinfo) {
 	int result = RESULT_SUCCESS;
 	host *temp_host = NULL;
 	hostgroup *temp_hostgroup = NULL;
@@ -1777,10 +1777,6 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	contact *temp_contact = NULL;
 	timeperiod *temp_timeperiod = NULL;
 	command *temp_command = NULL;
-	authdata *authinfo = NULL; /* Currently always NULL because
-									get_authentication_information() hasn't
-									been called yet, but in case we want to
-									use it in the future... */
 
 	/* Validate that required parameters were supplied */
 	switch(cgi_data->query) {
@@ -1993,7 +1989,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested host */
 	if( NULL != cgi_data->host_name) {
 		temp_host = find_host(cgi_data->host_name);
-		if( NULL == temp_host) {
+		if( NULL == temp_host || is_authorized_for_host(temp_host, authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2010,7 +2006,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested hostgroup member */
 	if( NULL != cgi_data->hostgroup_member_name) {
 		temp_host = find_host(cgi_data->hostgroup_member_name);
-		if( NULL == temp_host) {
+		if( NULL == temp_host || is_authorized_for_host(temp_host, authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2028,7 +2024,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested hostgroup */
 	if( NULL != cgi_data->hostgroup_name) {
 		temp_hostgroup = find_hostgroup(cgi_data->hostgroup_name);
-		if( NULL == temp_hostgroup) {
+		if( NULL == temp_hostgroup || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2046,7 +2042,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested servicegroup */
 	if( NULL != cgi_data->servicegroup_name) {
 		temp_servicegroup = find_servicegroup(cgi_data->servicegroup_name);
-		if( NULL == temp_servicegroup) {
+		if( NULL == temp_servicegroup || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2064,7 +2060,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested contactgroup */
 	if( NULL != cgi_data->contactgroup_name) {
 		temp_contactgroup = find_contactgroup(cgi_data->contactgroup_name);
-		if( NULL == temp_contactgroup) {
+		if( NULL == temp_contactgroup || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2086,7 +2082,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 			(NULL != cgi_data->host_name)) {
 		temp_service = find_service(cgi_data->host_name, 
 				cgi_data->service_description);
-		if( NULL == temp_service) {
+		if( NULL == temp_service || is_authorized_for_service(temp_service, authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2118,7 +2114,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 		else {
 			temp_service = find_service( cgi_data->servicegroup_member_host_name,
 					cgi_data->servicegroup_member_service_description);
-			if( NULL == temp_service) {
+			if( NULL == temp_service || is_authorized_for_service(temp_service, authinfo) == FALSE) {
 				result = RESULT_OPTION_VALUE_INVALID;
 				json_object_append_object(json_root, "result", 
 						json_result(query_time, THISCGI, 
@@ -2139,7 +2135,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested contact */
 	if( NULL != cgi_data->contact_name) {
 		temp_contact = find_contact(cgi_data->contact_name);
-		if( NULL == temp_contact) {
+		if( NULL == temp_contact || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2157,7 +2153,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested contactgroup member */
 	if( NULL != cgi_data->contactgroup_member_name) {
 		temp_contact = find_contact(cgi_data->contactgroup_member_name);
-		if( NULL == temp_contact) {
+		if( NULL == temp_contact || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2175,7 +2171,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested timeperiod */
 	if( NULL != cgi_data->timeperiod_name) {
 		temp_timeperiod = find_timeperiod(cgi_data->timeperiod_name);
-		if( NULL == temp_timeperiod) {
+		if( NULL == temp_timeperiod || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2249,7 +2245,7 @@ int validate_arguments(json_object *json_root, object_json_cgi_data *cgi_data,
 	/* Validate the requested command */
 	if( NULL != cgi_data->command_name) {
 		temp_command = find_command(cgi_data->command_name);
-		if( NULL == temp_command) {
+		if( NULL == temp_command || is_authorized_for_configuration_information(authinfo) == FALSE) {
 			result = RESULT_OPTION_VALUE_INVALID;
 			json_object_append_object(json_root, "result", 
 					json_result(query_time, THISCGI, 
@@ -2977,12 +2973,6 @@ void json_object_host_details(json_object *json_details, unsigned format_options
 int json_object_hostgroup_passes_selection(hostgroup *temp_hostgroup, 
 		host *temp_hostgroup_member) {
 
-	/* Skip if user is not authorized for this hostgroup */
-	if(FALSE == is_authorized_for_hostgroup(temp_hostgroup, 
-			&current_authdata)) {
-		return 0;
-		}
-
 	/* Skip if a hostgroup member is specified and the hostgroup member
 		host is not a member of the hostgroup */
 	if( NULL != temp_hostgroup_member && 
@@ -3026,15 +3016,17 @@ json_object *json_object_hostgroupcount(unsigned format_options,
 	json_object_append_object(json_data, "selectors", 
 			json_object_hostgroup_selectors(0, 0, temp_hostgroup_member));
 
-	for(temp_hostgroup = hostgroup_list; temp_hostgroup != NULL; 
-			temp_hostgroup = temp_hostgroup->next) {
+	if(is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_hostgroup = hostgroup_list; temp_hostgroup != NULL;
+				temp_hostgroup = temp_hostgroup->next) {
 
-		if(json_object_hostgroup_passes_selection(temp_hostgroup, 
-				temp_hostgroup_member) == 0) {
-			continue;
+			if(json_object_hostgroup_passes_selection(temp_hostgroup,
+					temp_hostgroup_member) == 0) {
+				continue;
+				}
+
+			count++;
 			}
-
-		count++; 
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -3065,30 +3057,32 @@ json_object *json_object_hostgrouplist(unsigned format_options, int start,
 		json_hostgrouplist_array = json_new_array();
 		}
 
-	for(temp_hostgroup = hostgroup_list; temp_hostgroup != NULL; 
-			temp_hostgroup = temp_hostgroup->next) {
+	if(is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_hostgroup = hostgroup_list; temp_hostgroup != NULL;
+				temp_hostgroup = temp_hostgroup->next) {
 
-		if(json_object_hostgroup_passes_selection(temp_hostgroup, 
-				temp_hostgroup_member) == 0) {
-			continue;
-			}
+			if(json_object_hostgroup_passes_selection(temp_hostgroup,
+					temp_hostgroup_member) == 0) {
+				continue;
+				}
 
-		/* If the current item passes the start and limit tests, display it */
-		if( passes_start_and_count_limits(start, count, current, counted)) {
-			if( details > 0) {
-				json_hostgroup_details = json_new_object();
-				json_object_hostgroup_details(json_hostgroup_details, 
-						format_options, temp_hostgroup);
-				json_object_append_object(json_hostgrouplist_object, 
-						temp_hostgroup->group_name, json_hostgroup_details);
+			/* If the current item passes the start and limit tests, display it */
+			if( passes_start_and_count_limits(start, count, current, counted)) {
+				if( details > 0) {
+					json_hostgroup_details = json_new_object();
+					json_object_hostgroup_details(json_hostgroup_details,
+							format_options, temp_hostgroup);
+					json_object_append_object(json_hostgrouplist_object,
+							temp_hostgroup->group_name, json_hostgroup_details);
+					}
+				else {
+					json_array_append_string(json_hostgrouplist_array,
+							&percent_escapes, temp_hostgroup->group_name);
+					}
+				counted++;
 				}
-			else {
-				json_array_append_string(json_hostgrouplist_array, 
-						&percent_escapes, temp_hostgroup->group_name);
-				}
-			counted++;
+			current++;
 			}
-		current++; 
 		}
 
 	if(details > 0) {
@@ -3475,7 +3469,7 @@ json_object *json_object_servicecount(host *match_host, int use_parent_host,
 			continue;
 			}
 
-		count++; 
+		count++;
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -3910,12 +3904,6 @@ void json_object_service_details(json_object *json_details,
 int json_object_servicegroup_passes_selection(servicegroup *temp_servicegroup,
 		service *temp_servicegroup_member) {
 
-	/* Skip if user is not authorized for this hostgroup */
-	if(FALSE == is_authorized_for_servicegroup(temp_servicegroup, 
-			&current_authdata)) {
-		return 0;
-		}
-
 	/* Skip if a servicegroup member is specified and the servicegroup 
 		member service is not a member of the servicegroup */
 	if( NULL != temp_servicegroup_member && 
@@ -3961,15 +3949,17 @@ json_object *json_object_servicegroupcount(service *temp_servicegroup_member) {
 			json_object_servicegroup_selectors(0, 0, 
 			temp_servicegroup_member));
 
-	for(temp_servicegroup = servicegroup_list; temp_servicegroup != NULL; 
-			temp_servicegroup = temp_servicegroup->next) {
+	if(is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_servicegroup = servicegroup_list; temp_servicegroup != NULL;
+				temp_servicegroup = temp_servicegroup->next) {
 
-		if(json_object_servicegroup_passes_selection(temp_servicegroup,
-				temp_servicegroup_member) == 0) {
-			continue;
+			if(json_object_servicegroup_passes_selection(temp_servicegroup,
+					temp_servicegroup_member) == 0) {
+				continue;
+				}
+
+			count++;
 			}
-
-		count++; 
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -4000,31 +3990,33 @@ json_object *json_object_servicegrouplist(unsigned format_options, int start,
 		json_servicegrouplist_array = json_new_array();
 		}
 
-	for(temp_servicegroup = servicegroup_list; temp_servicegroup != NULL; 
-			temp_servicegroup = temp_servicegroup->next) {
+	if(is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_servicegroup = servicegroup_list; temp_servicegroup != NULL;
+				temp_servicegroup = temp_servicegroup->next) {
 
-		if(json_object_servicegroup_passes_selection(temp_servicegroup,
-				temp_servicegroup_member) == 0) {
-			continue;
-			}
+			if(json_object_servicegroup_passes_selection(temp_servicegroup,
+					temp_servicegroup_member) == 0) {
+				continue;
+				}
 
-		/* If the current item passes the start and limit tests, display it */
-		if( passes_start_and_count_limits(start, count, current, counted)) {
-			if( details > 0) {
-				json_servicegroup_details = json_new_object();
-				json_object_servicegroup_details(json_servicegroup_details, 
-						format_options, temp_servicegroup);
-				json_object_append_object(json_servicegrouplist_object, 
-						temp_servicegroup->group_name,
-						json_servicegroup_details);
+			/* If the current item passes the start and limit tests, display it */
+			if( passes_start_and_count_limits(start, count, current, counted)) {
+				if( details > 0) {
+					json_servicegroup_details = json_new_object();
+					json_object_servicegroup_details(json_servicegroup_details,
+							format_options, temp_servicegroup);
+					json_object_append_object(json_servicegrouplist_object,
+							temp_servicegroup->group_name,
+							json_servicegroup_details);
+					}
+				else {
+					json_object_append_string(json_servicegrouplist_array, NULL,
+							&percent_escapes, temp_servicegroup->group_name);
+					}
+				counted++;
 				}
-			else {
-				json_object_append_string(json_servicegrouplist_array, NULL, 
-						&percent_escapes, temp_servicegroup->group_name);
-				}
-			counted++;
+			current++;
 			}
-		current++; 
 		}
 
 	if(details > 0) {
@@ -4184,16 +4176,18 @@ json_object *json_object_contactcount(contactgroup *temp_contactgroup,
 			json_object_contact_display_selectors(0, 0, temp_contactgroup,
 			host_notification_timeperiod, service_notification_timeperiod));
 
-	for(temp_contact = contact_list; temp_contact != NULL; 
-			temp_contact = temp_contact->next) {
+	if(is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_contact = contact_list; temp_contact != NULL;
+				temp_contact = temp_contact->next) {
 
-		if(json_object_contact_passes_selection(temp_contact, 
-				temp_contactgroup, host_notification_timeperiod,
-				service_notification_timeperiod) == 0) {
-			continue;
+			if(json_object_contact_passes_selection(temp_contact,
+					temp_contactgroup, host_notification_timeperiod,
+					service_notification_timeperiod) == 0) {
+				continue;
+				}
+
+			count++;
 			}
-
-		count++; 
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -4227,31 +4221,33 @@ json_object *json_object_contactlist(unsigned format_options, int start,
 		json_contactlist_array = json_new_array();
 		}
 
-	for(temp_contact = contact_list; temp_contact != NULL; 
-			temp_contact = temp_contact->next) {
+	if(is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_contact = contact_list; temp_contact != NULL;
+				temp_contact = temp_contact->next) {
 
-		if(json_object_contact_passes_selection(temp_contact, 
-				temp_contactgroup, host_notification_timeperiod,
-				service_notification_timeperiod) == 0) {
-			continue;
-			}
+			if(json_object_contact_passes_selection(temp_contact,
+					temp_contactgroup, host_notification_timeperiod,
+					service_notification_timeperiod) == 0) {
+				continue;
+				}
 
-		/* If the current item passes the start and limit tests, display it */
-		if( passes_start_and_count_limits(start, count, current, counted)) {
-			if( details > 0) {
-				json_contact_details = json_new_object();
-				json_object_contact_details(json_contact_details, 
-						format_options, temp_contact);
-				json_object_append_object(json_contactlist_object, 
-						temp_contact->name, json_contact_details);
+			/* If the current item passes the start and limit tests, display it */
+			if( passes_start_and_count_limits(start, count, current, counted)) {
+				if( details > 0) {
+					json_contact_details = json_new_object();
+					json_object_contact_details(json_contact_details,
+							format_options, temp_contact);
+					json_object_append_object(json_contactlist_object,
+							temp_contact->name, json_contact_details);
+					}
+				else {
+					json_array_append_string(json_contactlist_array,
+							&percent_escapes, temp_contact->name);
+					}
+				counted++;
 				}
-			else {
-				json_array_append_string(json_contactlist_array, 
-						&percent_escapes, temp_contact->name);
-				}
-			counted++;
+			current++;
 			}
-		current++; 
 		}
 
 	if(details > 0) {
@@ -4477,15 +4473,17 @@ json_object *json_object_contactgroupcount(contact * temp_contactgroup_member) {
 			json_object_contactgroup_display_selectors(0, 0, 
 			temp_contactgroup_member));
 
-	for(temp_contactgroup = contactgroup_list; temp_contactgroup != NULL; 
-			temp_contactgroup = temp_contactgroup->next) {
+	if (is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_contactgroup = contactgroup_list; temp_contactgroup != NULL;
+				temp_contactgroup = temp_contactgroup->next) {
 
-		if(json_object_contactgroup_passes_selection(temp_contactgroup,
-				temp_contactgroup_member) == 0) {
-			continue;
+			if(json_object_contactgroup_passes_selection(temp_contactgroup,
+					temp_contactgroup_member) == 0) {
+				continue;
+				}
+
+			count++;
 			}
-
-		count++; 
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -4516,30 +4514,32 @@ json_object *json_object_contactgrouplist(unsigned format_options, int start,
 		json_contactgrouplist_array = json_new_array();
 		}
 
-	for(temp_contactgroup = contactgroup_list; temp_contactgroup != NULL; 
-			temp_contactgroup = temp_contactgroup->next) {
+	if (is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_contactgroup = contactgroup_list; temp_contactgroup != NULL;
+				temp_contactgroup = temp_contactgroup->next) {
 
-		if(json_object_contactgroup_passes_selection(temp_contactgroup,
-				temp_contactgroup_member) == 0) {
-			continue;
-			}
+			if(json_object_contactgroup_passes_selection(temp_contactgroup,
+					temp_contactgroup_member) == 0) {
+				continue;
+				}
 
-		/* If the current item passes the start and limit tests, display it */
-		if( passes_start_and_count_limits(start, count, current, counted)) {
-			if( details > 0) {
-				json_contactgroup_details = json_new_object();
-				json_object_contactgroup_details(json_contactgroup_details, 
-						format_options, temp_contactgroup);
-				json_object_append_object(json_contactgrouplist_object, 
-						temp_contactgroup->group_name, json_contactgroup_details);
+			/* If the current item passes the start and limit tests, display it */
+			if( passes_start_and_count_limits(start, count, current, counted)) {
+				if( details > 0) {
+					json_contactgroup_details = json_new_object();
+					json_object_contactgroup_details(json_contactgroup_details,
+							format_options, temp_contactgroup);
+					json_object_append_object(json_contactgrouplist_object,
+							temp_contactgroup->group_name, json_contactgroup_details);
+					}
+				else {
+					json_array_append_string(json_contactgrouplist_array,
+							&percent_escapes, temp_contactgroup->group_name);
+					}
+				counted++;
 				}
-			else {
-				json_array_append_string(json_contactgrouplist_array,
-						&percent_escapes, temp_contactgroup->group_name);
-				}
-			counted++;
+			current++;
 			}
-		current++; 
 		}
 
 	if(details > 0) {
@@ -4615,10 +4615,12 @@ json_object *json_object_timeperiodcount(void) {
 	json_object_append_object(json_data, "selectors", 
 			json_object_timeperiod_selectors(0, 0));
 
-	for(temp_timeperiod = timeperiod_list; temp_timeperiod != NULL; 
-			temp_timeperiod = temp_timeperiod->next) {
+	if (is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_timeperiod = timeperiod_list; temp_timeperiod != NULL;
+				temp_timeperiod = temp_timeperiod->next) {
 
-		count++; 
+			count++;
+			}
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -4648,25 +4650,27 @@ json_object *json_object_timeperiodlist(unsigned format_options, int start,
 		json_timeperiodlist_array = json_new_array();
 		}
 
-	for(temp_timeperiod = timeperiod_list; temp_timeperiod != NULL; 
-			temp_timeperiod = temp_timeperiod->next) {
+	if (is_authorized_for_configuration_information(&current_authdata)) {
+		for(temp_timeperiod = timeperiod_list; temp_timeperiod != NULL;
+				temp_timeperiod = temp_timeperiod->next) {
 
-		/* If the current item passes the start and limit tests, display it */
-		if( passes_start_and_count_limits(start, count, current, counted)) {
-			if( details > 0) {
-				json_timeperiod_details = json_new_object();
-				json_object_timeperiod_details(json_timeperiod_details, 
-						format_options, temp_timeperiod);
-				json_object_append_object(json_timeperiodlist_object, 
-						temp_timeperiod->name, json_timeperiod_details);
+			/* If the current item passes the start and limit tests, display it */
+			if( passes_start_and_count_limits(start, count, current, counted)) {
+				if( details > 0) {
+					json_timeperiod_details = json_new_object();
+					json_object_timeperiod_details(json_timeperiod_details,
+							format_options, temp_timeperiod);
+					json_object_append_object(json_timeperiodlist_object,
+							temp_timeperiod->name, json_timeperiod_details);
+					}
+				else {
+					json_array_append_string(json_timeperiodlist_array,
+							&percent_escapes, temp_timeperiod->name);
+					}
+				counted++;
 				}
-			else {
-				json_array_append_string(json_timeperiodlist_array, 
-						&percent_escapes, temp_timeperiod->name);
-				}
-			counted++;
+			current++;
 			}
-		current++; 
 		}
 
 	if(details > 0) {
@@ -4945,10 +4949,12 @@ json_object *json_object_commandcount(void) {
 	json_object_append_object(json_data, "selectors", 
 			json_object_command_selectors(0, 0));
 
-	for(temp_command = command_list; temp_command != NULL; 
-			temp_command = temp_command->next) {
+	if (is_authorized_for_configuration_information(&current_authdata)){
+		for(temp_command = command_list; temp_command != NULL;
+				temp_command = temp_command->next) {
 
-		count++; 
+			count++;
+			}
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -4978,25 +4984,27 @@ json_object *json_object_commandlist(unsigned format_options, int start,
 		json_commandlist_array = json_new_array();
 		}
 
-	for(temp_command = command_list; temp_command != NULL; 
-			temp_command = temp_command->next) {
+	if (is_authorized_for_configuration_information(&current_authdata)){
+		for(temp_command = command_list; temp_command != NULL;
+				temp_command = temp_command->next) {
 
-		/* If the current item passes the start and limit tests, display it */
-		if( passes_start_and_count_limits(start, count, current, counted)) {
-			if( details > 0) {
-				json_command_details = json_new_object();
-				json_object_command_details(json_command_details, format_options, 
-						temp_command);
-				json_object_append_object(json_commandlist_object, 
-						temp_command->name, json_command_details);
+			/* If the current item passes the start and limit tests, display it */
+			if( passes_start_and_count_limits(start, count, current, counted)) {
+				if( details > 0) {
+					json_command_details = json_new_object();
+					json_object_command_details(json_command_details, format_options,
+							temp_command);
+					json_object_append_object(json_commandlist_object,
+							temp_command->name, json_command_details);
+					}
+				else {
+					json_array_append_string(json_commandlist_array,
+							&percent_escapes, temp_command->name);
+					}
+				counted++;
 				}
-			else {
-				json_array_append_string(json_commandlist_array,
-						&percent_escapes, temp_command->name);
-				}
-			counted++;
+			current++;
 			}
-		current++; 
 		}
 
 	if(details > 0) {
@@ -5041,6 +5049,14 @@ int json_object_servicedependency_passes_selection(
 
 	host *temp_host = NULL;
 	service *temp_service = NULL;
+
+	/* Skip if user is not authorized for both master and dependent services */
+	if(FALSE == is_authorized_for_service(temp_servicedependency->master_service_ptr,
+			&current_authdata) ||
+			FALSE == is_authorized_for_service(temp_servicedependency->dependent_service_ptr,
+			&current_authdata)) {
+		return 0;
+		}
 
 	/* Skip if the servicedependency does not have the specified master host */
 	if(NULL != master_host &&
@@ -5205,7 +5221,7 @@ json_object *json_object_servicedependencycount(host *master_host,
 				master_host, master_hostgroup, master_service_description,
 				master_servicegroup, dependent_host, dependent_hostgroup,
 				dependent_service_description, dependent_servicegroup)) {
-			count++; 
+			count++;
 			}
 		}
 
@@ -5341,6 +5357,11 @@ int json_object_serviceescalation_passes_selection(serviceescalation *temp_servi
 	int found;
 	hostsmember *temp_hostsmember;
 	servicesmember *temp_servicesmember;
+
+	/* Check for authorization */
+	if (is_authorized_for_service(temp_serviceescalation->service_ptr, &current_authdata) == FALSE) {
+		return 0;
+		}
 
 	/* Skip if the serviceescalation is not for the specified host */
 	if( NULL != match_host && 
@@ -5482,7 +5503,7 @@ json_object *json_object_serviceescalationcount(host *match_host,
 			}
 
 
-		count++; 
+		count++;
 		}
 
 	json_object_append_integer(json_data, "count", count);
@@ -5626,6 +5647,14 @@ int json_object_hostdependency_passes_selection(
 		hostgroup *dependent_hostgroup) {
 
 	host *temp_host = NULL;
+
+	/* Skip if user is not authorized for both master and dependent hosts */
+	if(FALSE == is_authorized_for_host(temp_hostdependency->master_host_ptr,
+			&current_authdata) ||
+			FALSE == is_authorized_for_host(temp_hostdependency->dependent_host_ptr,
+			&current_authdata)) {
+		return 0;
+		}
 
 	/* Skip if the hostdependency does not have the specified master host */
 	if(NULL != master_host &&
@@ -5842,6 +5871,11 @@ int json_object_hostescalation_passes_selection(hostescalation *temp_hostescalat
 	int found;
 	hostsmember *temp_hostsmember;
 
+	/* Check for authorization */
+	if (is_authorized_for_host(temp_hostescalation->host_ptr, &current_authdata) == FALSE) {
+		return 0;
+		}
+
 	/* Skip if the hostescalation is not for the specified host */
 	if( NULL != match_host && 
 			strcmp( temp_hostescalation->host_name, match_host->name)) {
@@ -5947,7 +5981,7 @@ json_object *json_object_hostescalationcount(host *match_host,
 			continue;
 			}
 
-		count++; 
+		count++;
 		}
 
 	json_object_append_integer(json_data, "count", count);

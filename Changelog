@@ -8,9 +8,9 @@ Nagios Core 4 Change Log
 * Add HOSTCHECKSOURCE and SERVICECHECKSOURCE macros (Emmett Kapsner)
 * Fix heap-buffer-overflow in json_escape_string() on invalid multibyte input (Jun Kuriyama)
 * Fix host problem id being reset to 0 on a change between two problem states, e.g. UNREACHABLE to DOWN (#1061) (Jun Kuriyama)
-* Fix heap-buffer-overflow in JSON CGIs (Emmett Kapsner)
-* Fix missing authorization checks in the JSON CGIs (Emmett Kapsner)
-* Fix weak entropy in the CSRF cookie (Emmett Kapsner)
+* Fix out-of-bounds read in JSON CGIs (Thanks McCaulay Hudson (@_McCaulay) of watchTowr) (Emmett Kapsner)
+* Fix missing authorization checks in the JSON CGIs (Thanks eric-owo) (Emmett Kapsner)
+* Fix weak entropy in the CSRF cookie (Thanks McCaulay Hudson (@_McCaulay) of watchTowr) (Emmett Kapsner)
 * Update homepage to remove mention of CSP (Emmett Kapsner)
 
 4.5.14 - 2026-08-05

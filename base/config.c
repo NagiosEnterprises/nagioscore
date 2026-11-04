@@ -53,6 +53,48 @@ static command *find_bang_command(char *name)
 	return cmd;
 }
 
+/* true if the host has contacts of its own or via a hostgroup it belongs to */
+static int host_has_default_contacts(host *hst)
+{
+	objectlist *list;
+	hostgroup *hstgrp;
+
+	if(hst == NULL)
+		return FALSE;
+
+	if(hst->contacts != NULL || hst->contact_groups != NULL)
+		return TRUE;
+
+	for(list = hst->hostgroups_ptr; list != NULL; list = list->next) {
+		hstgrp = (hostgroup *)list->object_ptr;
+		if(hstgrp != NULL && (hstgrp->contacts != NULL || hstgrp->contact_groups != NULL))
+			return TRUE;
+		}
+
+	return FALSE;
+}
+
+/* true if the service has contacts of its own or via a servicegroup it belongs to */
+static int service_has_default_contacts(service *svc)
+{
+	objectlist *list;
+	servicegroup *svcgrp;
+
+	if(svc == NULL)
+		return FALSE;
+
+	if(svc->contacts != NULL || svc->contact_groups != NULL)
+		return TRUE;
+
+	for(list = svc->servicegroups_ptr; list != NULL; list = list->next) {
+		svcgrp = (servicegroup *)list->object_ptr;
+		if(svcgrp != NULL && (svcgrp->contacts != NULL || svcgrp->contact_groups != NULL))
+			return TRUE;
+		}
+
+	return FALSE;
+}
+
 
 
 /******************************************************************/
@@ -1636,8 +1678,8 @@ int pre_flight_object_check(int *w, int *e) {
 			warnings++;
 			}
 
-		/* check to see if there is at least one contact/group */
-		if(temp_service->contacts == NULL && temp_service->contact_groups == NULL) {
+		/* check to see if there is at least one contact/group (including servicegroups) */
+		if(service_has_default_contacts(temp_service) == FALSE) {
 			logit(NSLOG_VERIFICATION_WARNING, TRUE, "Warning: Service '%s' on host '%s' has no default contacts or contactgroups defined!", temp_service->description, temp_service->host_name);
 			warnings++;
 			}
@@ -1737,8 +1779,8 @@ int pre_flight_object_check(int *w, int *e) {
 			temp_host->check_period_ptr = temp_timeperiod;
 			}
 
-		/* check to see if there is at least one contact/group */
-		if(temp_host->contacts == NULL && temp_host->contact_groups == NULL) {
+		/* check to see if there is at least one contact/group (including hostgroups) */
+		if(host_has_default_contacts(temp_host) == FALSE) {
 			logit(NSLOG_VERIFICATION_WARNING, TRUE, "Warning: Host '%s' has no default contacts or contactgroups defined!", temp_host->name);
 			warnings++;
 			}

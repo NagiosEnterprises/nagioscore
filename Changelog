@@ -2,6 +2,14 @@
 Nagios Core 4 Change Log
 ########################
 
+4.5.15 - 2026-12-03
+-------------------
+* Fix out-of-bounds read in JSON CGIs (Thanks McCaulay Hudson (@_McCaulay) of watchTowr) (Emmett Kapsner)
+* Fix missing authorization checks in the JSON CGIs (Thanks eric-owo) (Emmett Kapsner)
+* Fix weak entropy in the CSRF cookie (Thanks McCaulay Hudson (@_McCaulay) of watchTowr) (Emmett Kapsner)
+* Update homepage to remove mention of CSP (Emmett Kapsner)
+
+
 4.5.14 - 2026-08-05
 -------------------
 * Fix vulnerabilities in notification macros, which are now being sanitized (Thanks Zach Hanley of Horizon3.ai) (Emmett Kapsner)

@@ -9,6 +9,7 @@ Nagios Core 4 Change Log
 * Fix archivejson.cgi and status.cgi grid view crashing on services without status data (Jun Kuriyama)
 * Fix notification type incorrectly showing (unknown) in debug log (Emmett Kapsner)
 * Fix host problem id being reset to 0 on a change between two problem states, e.g. UNREACHABLE to DOWN (#1061) (Jun Kuriyama)
+* Fix JSON CGIs dropping names that contain '%' from arrays, or crashing on some (Jun Kuriyama)
 * Fix the build on macOS by using getentropy() instead of the Linux-only getrandom() in cmd.cgi (#1088) (Daeho Ro)
 
 4.5.15 - 2026-12-09

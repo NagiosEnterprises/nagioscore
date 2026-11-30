@@ -2,11 +2,12 @@
 Nagios Core 4 Change Log
 ########################
 
-4.5.15 - 2026-12-03
+4.5.15 - 2026-12-09
 -------------------
+* Fix heap-buffer-overflow in json_escape_string() on invalid multibyte input (Jun Kuriyama)
 * Fix out-of-bounds read in JSON CGIs (Thanks McCaulay Hudson (@_McCaulay) of watchTowr) (Emmett Kapsner)
-* Fix missing authorization checks in the JSON CGIs (Thanks eric-owo) (Emmett Kapsner)
-* Fix weak entropy in the CSRF cookie (Thanks McCaulay Hudson (@_McCaulay) of watchTowr) (Emmett Kapsner)
+* Fix missing authorization checks in the JSON CGIs (Thanks eric-owo, Zachariah Mithani (AploSec), 0xpack, and Yeting Li) (Emmett Kapsner)
+* Fix weak entropy in the CSRF cookie (Thanks McCaulay Hudson (@_McCaulay) of watchTowr and Jose Zadir Ferreira Neto) (Emmett Kapsner)
 * Update homepage to remove mention of CSP (Emmett Kapsner)
 
 

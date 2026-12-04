@@ -50,6 +50,10 @@ Installation
 [Quickstart installation guides](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/quickstart.html)
 are available to help you get Nagios up and monitoring.
 
+To deploy Nagios Core on your own server with [Appdonia](https://appdonia.com):
+
+[![Deploy on Appdonia](https://appdonia.com/images/badges/deploy-on-appdonia.svg)](https://appdonia.com/self-host/nagios-core)
+
 
 Documentation & Support
 -----------------------

@@ -12,10 +12,10 @@ else
 fi
 
 # Current version number
-CURRENTVERSION=4.5.14
+CURRENTVERSION=4.5.15
 
 # Last date
-LASTDATE=2026-08-05
+LASTDATE=2026-12-09
 
 if [ "x$1" = "x" ]
 then

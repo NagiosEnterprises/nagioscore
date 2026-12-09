@@ -3,7 +3,7 @@
 %global bootstrap 0
 
 Name:           nagios
-Version: 4.5.14
+Version: 4.5.15
 Release:        4%{?dist}
 
 Summary: Host/service/network monitoring program

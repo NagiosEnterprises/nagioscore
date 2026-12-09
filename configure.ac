@@ -12,9 +12,9 @@ AC_PREFIX_DEFAULT(/usr/local/nagios)
 
 PKG_NAME=nagios
 
-PKG_VERSION="4.5.14"
+PKG_VERSION="4.5.15"
 PKG_HOME_URL="https://www.nagios.org/"
-PKG_REL_DATE="2026-08-05"
+PKG_REL_DATE="2026-12-09"
 
 dnl Figure out how to invoke "install" and what install options to use.
 AC_PROG_INSTALL

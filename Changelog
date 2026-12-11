@@ -15,6 +15,7 @@ Nagios Core 4 Change Log
 * Fix missing authorization checks in the JSON CGIs (Thanks eric-owo, Zachariah Mithani (AploSec), 0xpack, and Yeting Li) (Emmett Kapsner)
 * Fix weak entropy in the CSRF cookie (Thanks McCaulay Hudson (@_McCaulay) of watchTowr and Jose Zadir Ferreira Neto) (Emmett Kapsner)
 * Update homepage to remove mention of CSP (Emmett Kapsner)
+* Fix recovery notifications going to the escalation level before the last problem notification (Jay Hemnani)
 
 4.5.14 - 2026-08-05
 -------------------

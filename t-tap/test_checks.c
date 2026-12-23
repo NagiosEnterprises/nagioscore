@@ -1476,6 +1476,51 @@ void run_misc_service_check_tests()
         "run service check is ERROR when object is null");
 }
 
+void run_freshening_flag_tests()
+{
+    create_objects(HOST_UP, HARD_STATE, "host up", STATE_OK, HARD_STATE, "service ok");
+
+    /* a passive result came in while the freshness check was running, so the host is fresh again */
+    create_check_result(CHECK_TYPE_ACTIVE, HOST_UP, "host up");
+    chk_result->check_options |= CHECK_OPTION_FRESHNESS_CHECK;
+    hst1->is_being_freshened = TRUE;
+    hst1->freshness_threshold = 3600;
+    hst1->last_check = time(NULL);
+
+    handle_hst1();
+
+    ok(hst1->is_being_freshened == FALSE,
+        "host freshening flag was reset when the host is fresh again");
+
+    /* same for the service */
+    create_check_result(CHECK_TYPE_ACTIVE, STATE_OK, "service ok");
+    chk_result->check_options |= CHECK_OPTION_FRESHNESS_CHECK;
+    svc1->is_being_freshened = TRUE;
+    svc1->freshness_threshold = 3600;
+    svc1->last_check = time(NULL);
+
+    handle_svc1();
+
+    ok(svc1->is_being_freshened == FALSE,
+        "service freshening flag was reset when the service is fresh again");
+
+    /* the freshness check of a passive service can't run while its host is down */
+    host_down_disable_service_checks = TRUE;
+    hst1->current_state = HOST_DOWN;
+    svc1->checks_enabled = FALSE;
+    svc1->should_be_scheduled = FALSE;
+    svc1->is_being_freshened = TRUE;
+
+    ok(run_scheduled_service_check(svc1, CHECK_OPTION_FORCE_EXECUTION | CHECK_OPTION_FRESHNESS_CHECK, 0.0) == ERROR,
+        "freshness check of a service doesn't run while its host is down");
+    ok(svc1->is_being_freshened == FALSE,
+        "service freshening flag was reset when the freshness check didn't run");
+
+    host_down_disable_service_checks = FALSE;
+
+    free_all();
+}
+
 void run_reaper_tests()
 {
     int result;
@@ -1554,7 +1599,7 @@ int main(int argc, char **argv)
     accept_passive_service_checks   = TRUE;
 
     /* Increment this when the check_reaper test is fixed */
-    plan_tests(453);
+    plan_tests(457);
 
     time(&now);
 
@@ -1569,6 +1614,7 @@ int main(int argc, char **argv)
     run_passive_host_tests();
 
     run_misc_host_check_tests(now);
+    run_freshening_flag_tests();
     run_reaper_tests();
 
     return exit_status();

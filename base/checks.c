@@ -150,6 +150,11 @@ int run_scheduled_service_check(service *svc, int check_options, double latency)
 			schedule_service_check(svc, svc->next_check, check_options);
 		}
 
+		/* a freshness check that won't be retried has no result that could clear the freshening flag */
+		else if (check_options & CHECK_OPTION_FRESHNESS_CHECK) {
+			svc->is_being_freshened = FALSE;
+		}
+
 		/* update the status log */
 		update_service_status(svc, FALSE);
 
@@ -745,6 +750,10 @@ static inline void service_fresh_check(service *svc, check_result *cr, time_t cu
 	/* check freshness */
 	if (cr->check_options & CHECK_OPTION_FRESHNESS_CHECK) {
 
+		/* clear the freshening flag (it would have been set if this service was determined to be stale)
+		   this has to happen before the return below, as freshness checks skip the service while the flag is set */
+		svc->is_being_freshened = FALSE;
+
 		/* DISCARD INVALID FRESHNESS CHECK RESULTS */
 		/* If a services goes stale, Nagios will initiate a forced check in order to freshen it.  There is a race condition whereby a passive check
 		   could arrive between the 1) initiation of the forced check and 2) the time when the forced check result is processed here.  This would
@@ -753,9 +762,6 @@ static inline void service_fresh_check(service *svc, check_result *cr, time_t cu
 			log_debug_info(DEBUGL_CHECKS, 0, "Discarding service freshness check result because the service is currently fresh (race condition avoided).\n");
 			return;
 		}
-
-		/* clear the freshening flag (it would have been set if this service was determined to be stale) */	
-		svc->is_being_freshened = FALSE;
 	}
 }
 /*****************************************************************************/
@@ -763,6 +769,10 @@ static inline void host_fresh_check(host *hst, check_result *cr, time_t current_
 {
 	/* check freshness */
 	if (cr->check_options & CHECK_OPTION_FRESHNESS_CHECK) {
+
+		/* clear the freshening flag (it would have been set if this host was determined to be stale)
+		   this has to happen before the return below, as freshness checks skip the host while the flag is set */
+		hst->is_being_freshened = FALSE;
 
 		/* DISCARD INVALID FRESHNESS CHECK RESULTS */
 		/* If a host goes stale, Nagios will initiate a forced check in order to freshen it.  There is a race condition whereby a passive check
@@ -772,9 +782,6 @@ static inline void host_fresh_check(host *hst, check_result *cr, time_t current_
 			log_debug_info(DEBUGL_CHECKS, 0, "Discarding host freshness check result because the host is currently fresh (race condition avoided).\n");
 			return;
 		}
-
-		/* clear the freshening flag (it would have been set if this host was determined to be stale) */	
-		hst->is_being_freshened = FALSE;
 	}
 }
 

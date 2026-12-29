@@ -7,6 +7,7 @@ Nagios Core 4 Change Log
 * Add contacts and contactgroups to hostgroups and servicegroups (Emmett Kapsner)
 * Add HOSTCHECKSOURCE and SERVICECHECKSOURCE macros (Emmett Kapsner)
 * Fix host problem id being reset to 0 on a change between two problem states, e.g. UNREACHABLE to DOWN (#1061) (Jun Kuriyama)
+* Fix the build on macOS by using getentropy() instead of the Linux-only getrandom() in cmd.cgi (#1088) (Daeho Ro)
 
 4.5.15 - 2026-12-09
 -------------------

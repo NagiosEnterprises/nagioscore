@@ -289,8 +289,8 @@ void set_cookie() {
 		unsigned long long rand_num;
 		char buffer[17];
 
-		if (getrandom(&rand_num, sizeof(rand_num), 0) != sizeof(rand_num)) {
-				fprintf(stderr, "getrandom failed\n");
+		if (getentropy(&rand_num, sizeof(rand_num)) != 0) {
+				fprintf(stderr, "getentropy failed\n");
 				exit(1);
 		}
 

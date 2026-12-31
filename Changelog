@@ -10,6 +10,7 @@ Nagios Core 4 Change Log
 * Fix notification type incorrectly showing (unknown) in debug log (Emmett Kapsner)
 * Fix host problem id being reset to 0 on a change between two problem states, e.g. UNREACHABLE to DOWN (#1061) (Jun Kuriyama)
 * Fix the build on macOS by using getentropy() instead of the Linux-only getrandom() in cmd.cgi (#1088) (Daeho Ro)
+* Fix statusjson.cgi servicelist and servicecount leaving out services the user may view without being authorized for their host (Jun Kuriyama)
 
 4.5.15 - 2026-12-09
 -------------------
